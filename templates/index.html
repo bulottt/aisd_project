@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Marketplace Purchases — анализ данных</title>
+</head>
+<body>
+    <h1>Marketplace Purchases</h1>
+    <p>Учебное веб-приложение для демонстрации структур данных и алгоритмов на датасете покупок.</p>
+
+    <h2>Датасет</h2>
+    <ul>
+        <li>Количество записей: {{ rows_count }}</li>
+        <li>Первая дата: {{ first_date }}</li>
+        <li>Последняя дата: {{ last_date }}</li>
+    </ul>
+
+    <hr>
+    <h2>1. Hash Map — поиск покупки по ID</h2>
+    <p>Хеш-таблица хранит соответствие purchase_id → row_id, поэтому не нужно перебирать все строки.</p>
+    <form action="/search" method="get">
+        <label for="purchase_id">ID покупки:</label>
+        <input id="purchase_id" name="purchase_id" type="text" required>
+        <button type="submit">Найти покупку</button>
+    </form>
+    {% if purchase %}
+        <h3>Найденная покупка</h3>
+        <table border="1" cellpadding="5">
+            <tr><th>Поле</th><th>Значение</th></tr>
+            <tr><td>row_id</td><td>{{ purchase.row_id }}</td></tr>
+            <tr><td>purchase_id</td><td>{{ purchase.purchase_id }}</td></tr>
+            <tr><td>user_id</td><td>{{ purchase.user_id }}</td></tr>
+            <tr><td>product_id</td><td>{{ purchase.product_id }}</td></tr>
+            <tr><td>quantity</td><td>{{ purchase.quantity }}</td></tr>
+            <tr><td>price</td><td>{{ purchase.price }}</td></tr>
+            <tr><td>category</td><td>{{ purchase.category }}</td></tr>
+            <tr><td>created_at</td><td>{{ purchase.created_at }}</td></tr>
+        </table>
+    {% endif %}
+
+    <hr>
+    <h2>2. Binary Search — поиск по дате и времени</h2>
+    <p>Массив предварительно отсортирован по created_at. Бинарный поиск находит первое точное совпадение за O(log n).</p>
+    <form action="/binary-search" method="get">
+        <label for="created_at">Дата и время:</label>
+        <input id="created_at" name="created_at" type="datetime-local" step="1" required>
+        <button type="submit">Найти по дате</button>
+    </form>
+    {% if binary_search_result %}
+        <h3>Результат бинарного поиска</h3>
+        <table border="1" cellpadding="5">
+            <tr><th>Поле</th><th>Значение</th></tr>
+            <tr><td>Индекс в отсортированном массиве</td><td>{{ binary_search_result.sorted_index }}</td></tr>
+            <tr><td>Исходный row_id</td><td>{{ binary_search_result.row_id }}</td></tr>
+            <tr><td>purchase_id</td><td>{{ binary_search_result.purchase_id }}</td></tr>
+            <tr><td>user_id</td><td>{{ binary_search_result.user_id }}</td></tr>
+            <tr><td>product_id</td><td>{{ binary_search_result.product_id }}</td></tr>
+            <tr><td>quantity</td><td>{{ binary_search_result.quantity }}</td></tr>
+            <tr><td>price</td><td>{{ binary_search_result.price }}</td></tr>
+            <tr><td>category</td><td>{{ binary_search_result.category }}</td></tr>
+            <tr><td>created_at</td><td>{{ binary_search_result.created_at }}</td></tr>
+        </table>
+    {% endif %}
+
+    <hr>
+    <h2>3. Segment Tree — сумма quantity на диапазоне</h2>
+    <p>Индексы относятся к массиву, отсортированному по created_at. Левая и правая границы включаются.</p>
+    <form action="/range" method="get">
+        <label for="left">Левый индекс:</label>
+        <input id="left" name="left" type="number" min="0" max="{{ segment_tree_size - 1 }}" required>
+        <label for="right">Правый индекс:</label>
+        <input id="right" name="right" type="number" min="0" max="{{ segment_tree_size - 1 }}" required>
+        <button type="submit">Посчитать сумму quantity</button>
+    </form>
+    {% if range_result %}
+        <h3>Результат запроса</h3>
+        <ul>
+            <li>Диапазон: [{{ range_result.left }}..{{ range_result.right }}]</li>
+            <li>Количество записей: {{ range_result.purchases_count }}</li>
+            <li>Сумма quantity: {{ range_result.quantity_sum }}</li>
+            <li>Начало периода: {{ range_result.first_created_at }}</li>
+            <li>Конец периода: {{ range_result.last_created_at }}</li>
+        </ul>
+    {% endif %}
+
+    <h3>Обновление одного значения Segment Tree</h3>
+    <p>Изменение существует только в памяти и не перезаписывает CSV.</p>
+    <form action="/update" method="post">
+        <label for="index">Индекс:</label>
+        <input id="index" name="index" type="number" min="0" max="{{ segment_tree_size - 1 }}" required>
+        <label for="quantity">Новое quantity:</label>
+        <input id="quantity" name="quantity" type="number" min="0" required>
+        <button type="submit">Обновить</button>
+    </form>
+
+    <h3>Статистика Hash Map</h3>
+    <ul>
+        <li>Количество ключей: {{ hash_stats.size }}</li>
+        <li>Вместимость: {{ hash_stats.capacity }}</li>
+        <li>Load factor: {{ "%.4f"|format(hash_stats.load_factor) }}</li>
+        <li>Пустых buckets: {{ hash_stats.empty_buckets }}</li>
+        <li>Максимальная длина bucket: {{ hash_stats.max_bucket_size }}</li>
+        <li>Размер Segment Tree: {{ segment_tree_size }}</li>
+    </ul>
+    <form action="/stats" method="get">
+        <button type="submit">Показать общую сумму quantity</button>
+    </form>
+
+    <hr>
+    <h2>4. Binary Max-Heap — самые дорогие покупки</h2>
+    <p>Куча хранит суммы покупок (price × quantity). Максимальная сумма находится в корне; pop извлекает её первой.</p>
+    <form action="/heap" method="get">
+        <label for="heap_top_k">Сколько покупок показать (1–50):</label>
+        <input id="heap_top_k" name="top_k" type="number" min="1" max="50" value="10" required>
+        <button type="submit">Показать самые дорогие покупки</button>
+    </form>
+    {% if heap_result %}
+        <h3>Топ покупок из Binary Max-Heap</h3>
+        <p>В куче было элементов: {{ heap_size }}. Извлечено: {{ heap_top_k }}.</p>
+        <table border="1" cellpadding="5">
+            <tr><th>Место</th><th>purchase_id</th><th>user_id</th><th>product_id</th><th>Количество</th><th>Цена</th><th>Сумма</th><th>Категория</th></tr>
+            {% for item in heap_result %}
+                <tr>
+                    <td>{{ loop.index }}</td>
+                    <td>{{ item.purchase_id }}</td>
+                    <td>{{ item.user_id }}</td>
+                    <td>{{ item.product_id }}</td>
+                    <td>{{ item.quantity }}</td>
+                    <td>{{ "%.2f"|format(item.price) }}</td>
+                    <td>{{ "%.2f"|format(item.amount) }}</td>
+                    <td>{{ item.category }}</td>
+                </tr>
+            {% endfor %}
+        </table>
+    {% endif %}
+
+    <hr>
+    <h2>5. PageRank + Binary Max-Heap — рейтинг пользователей и товаров</h2>
+    <p>Создаётся граф user-product. PageRank рассчитывает значимость вершин, а Binary Max-Heap извлекает вершины с наибольшим рейтингом.</p>
+    <form action="/pagerank" method="get">
+        <label for="top_k">Сколько вершин показать (1–100):</label>
+        <input id="top_k" name="top_k" type="number" min="1" max="100" value="10" required>
+        <button type="submit">Показать топ PageRank</button>
+    </form>
+    {% if pagerank_result %}
+        <h3>Топ вершин графа</h3>
+        <p>Вершин: {{ graph_vertices }}; направленных связей: {{ graph_edges }}; элементов в куче: {{ heap_size }}.</p>
+        <table border="1" cellpadding="5">
+            <tr><th>Место</th><th>Тип</th><th>Идентификатор</th><th>PageRank</th></tr>
+            {% for item in pagerank_result %}
+                <tr><td>{{ loop.index }}</td><td>{{ item.vertex_type }}</td><td>{{ item.vertex }}</td><td>{{ "%.8f"|format(item.score) }}</td></tr>
+            {% endfor %}
+        </table>
+    {% endif %}
+
+    <hr>
+    <h2>6. Bootstrap — средние расходы пользователя за 2025 год</h2>
+    <p>Сначала покупки одного пользователя суммируются. Затем Bootstrap 1000 раз формирует выборку пользователей с возвращением и строит 95% интервал для среднего.</p>
+    <form action="/bootstrap" method="get">
+        <button type="submit">Рассчитать Bootstrap-интервал</button>
+    </form>
+    {% if bootstrap_result %}
+        <ul>
+            <li>Год: {{ bootstrap_result.year }}</li>
+            <li>Покупок в данных: {{ bootstrap_result.purchases_count }}</li>
+            <li>Уникальных пользователей: {{ bootstrap_result.users_count }}</li>
+            <li>Средние расходы пользователя: {{ "%.2f"|format(bootstrap_result.mean) }}</li>
+            <li>Медианные расходы пользователя: {{ "%.2f"|format(bootstrap_result.median) }}</li>
+            <li>95% Bootstrap-интервал: [{{ "%.2f"|format(bootstrap_result.ci_low) }}; {{ "%.2f"|format(bootstrap_result.ci_high) }}]</li>
+            <li>Количество повторений: {{ bootstrap_result.repeats }}</li>
+        </ul>
+    {% endif %}
+
+    <hr>
+    <h2>7. MinHash + LSH — поиск похожих пользователей</h2>
+    <p>Для каждого пользователя собирается множество уникальных товаров. MinHash строит короткую подпись, LSH находит кандидатов, после чего считается точное сходство Жаккара.</p>
+    <form action="/similar-users" method="get">
+        <label for="user_id">ID пользователя (например, USER_4174):</label>
+        <input id="user_id" name="user_id" type="text" required>
+        <label for="min_similarity">Минимальное точное сходство (0–1):</label>
+        <input id="min_similarity" name="min_similarity" type="number" min="0" max="1" step="0.05" value="0">
+        <label for="similar_limit">Максимум результатов:</label>
+        <input id="similar_limit" name="limit" type="number" min="1" max="50" value="10">
+        <button type="submit">Найти похожих пользователей</button>
+    </form>
+    {% if similar_users_result %}
+        <h3>Похожие пользователи</h3>
+        <p>Запрос: {{ similar_users_result.query_user }}; товаров у пользователя: {{ similar_users_result.query_products }}; профилей: {{ similar_users_result.profile_count }}; LSH-кандидатов: {{ similar_users_result.candidate_count }}.</p>
+        <p>Параметры: {{ similar_users_result.num_perm }} хеш-функций, {{ similar_users_result.band_count }} полос.</p>
+        {% if similar_users_result["items"] %}
+            <table border="1" cellpadding="5">
+                <tr><th>Пользователь</th><th>Сходство Жаккара</th><th>Общих товаров</th><th>Всего товаров</th></tr>
+                {% for item in similar_users_result["items"] %}
+                    <tr><td>{{ item.user_id }}</td><td>{{ "%.3f"|format(item.similarity) }}</td><td>{{ item.common_products }}</td><td>{{ item.products_count }}</td></tr>
+                {% endfor %}
+            </table>
+        {% else %}
+            <p>LSH не нашёл кандидатов, удовлетворяющих выбранному порогу. Попробуйте уменьшить минимальное сходство.</p>
+        {% endif %}
+    {% endif %}
+
+    <hr>
+    <h2>8. Isolation Forest — поиск необычных покупок</h2>
+    <p>Модель анализирует quantity, price и total_amount. ID и категория не передаются в модель как числовые признаки. Высокий anomaly_score означает более необычную запись, но не доказывает ошибку.</p>
+    <form action="/anomalies" method="get">
+        <label for="anomaly_top_k">Сколько необычных покупок показать (1–100):</label>
+        <input id="anomaly_top_k" name="top_k" type="number" min="1" max="100" value="10" required>
+        <button type="submit">Найти необычные покупки</button>
+    </form>
+    {% if anomaly_result %}
+        <h3>Результаты Isolation Forest</h3>
+        <ul>
+            <li>Проверено записей: {{ anomaly_result.rows_count }}</li>
+            <li>IQR отметил записей: {{ anomaly_result.iqr_count }}</li>
+            <li>Isolation Forest отметил записей: {{ anomaly_result.isolation_forest_count }}</li>
+            <li>Параметры: {{ anomaly_result.n_estimators }} деревьев, {{ anomaly_result.max_samples }} записей на дерево, contamination={{ anomaly_result.contamination }}</li>
+        </ul>
+        <table border="1" cellpadding="5">
+            <tr><th>Ранг</th><th>purchase_id</th><th>Категория</th><th>quantity</th><th>price</th><th>total_amount</th><th>anomaly_score</th><th>Метка</th><th>IQR</th></tr>
+            {% for item in anomaly_result.top %}
+                <tr>
+                    <td>{{ item.rank }}</td><td>{{ item.purchase_id }}</td>
+                    <td>{{ item.category if item.category is defined else "—" }}</td>
+                    <td>{{ item.quantity }}</td><td>{{ "%.2f"|format(item.price) }}</td>
+                    <td>{{ "%.2f"|format(item.total_amount) }}</td>
+                    <td>{{ "%.6f"|format(item.anomaly_score) }}</td>
+                    <td>{{ item.label }}</td><td>{{ "Да" if item.iqr_flag else "Нет" }}</td>
+                </tr>
+            {% endfor %}
+        </table>
+    {% endif %}
+
+    {% if message %}
+        <hr>
+        <h3>Сообщение</h3>
+        <p>{{ message }}</p>
+    {% endif %}
+</body>
+</html>
